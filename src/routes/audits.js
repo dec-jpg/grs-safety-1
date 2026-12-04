@@ -44,13 +44,15 @@ async function published() {
   }
 }
 
-// Matching an audited site to a site on this portal, by its reference or its name.
+// Matching an audited site to a site on this portal: by the reference the audit tool took from this portal,
+// or failing that (a site typed into the tool by hand) by its reference or name appearing in the site's name.
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function match(portalSites, auditSites) {
   const left = [...auditSites], out = new Map();
   for (const s of portalSites) {
     const ref = norm(s.ref), name = norm(s.name);
-    const i = left.findIndex(a => { const n = norm(a.site); return n === name || (ref && (` ${n} `).includes(` ${ref} `)) || (name.length > 5 && n.includes(name)) || (n.length > 5 && name.includes(n)); });
+    let i = left.findIndex(a => a.portal_ref && a.portal_ref === s.ref);
+    if (i < 0) i = left.findIndex(a => { if (a.portal_ref) return false; const n = norm(a.site); return n === name || (ref && (` ${n} `).includes(` ${ref} `)) || (name.length > 5 && n.includes(name)) || (n.length > 5 && name.includes(n)); });
     if (i >= 0) out.set(s.id, left.splice(i, 1)[0]);
   }
   return out;
