@@ -23,7 +23,7 @@ const barColor = s => s==='ok'?'var(--ok)':s==='warn'?'var(--warn)':'var(--bad)'
 const statusLab = s => s==='ok'?'On track':s==='warn'?'Watch':'Action';
 const fmtDate = d => d ? new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}) : '—';
 
-let STATE = { sites: [], summary: null, findings: [], user: null };
+let STATE = { sites: [], summary: null, user: null };
 
 function toast(msg){
   const t = el('toast'); t.textContent = msg; t.classList.add('show');
@@ -52,18 +52,20 @@ async function vOverview(){
   STATE.summary = sum; STATE.sites = sites;
   const h = sum.headline, sev = h.severity, tot = (sev.critical+sev.major+sev.minor)||1;
   const w = n => (n/tot*100)+'%';
+  const audited = new Map((sum.sites||[]).map(x=>[x.id,x]));
   const board = sites.map(st=>{
     const on = Number(st.on_site)||0, subs = Number(st.sub_companies)||0;
-    const comp = st.compliance!=null ? Number(st.compliance) : null;
+    const au = audited.get(st.id) || {};
+    const comp = au.compliance!=null ? Number(au.compliance) : null;
     const tone = comp==null ? 'na' : comp>=95?'ok':comp>=90?'warn':'bad';
     return `<tr style="cursor:pointer" onclick="ATT_SITE=${st.id};show('attendance')" title="Open site attendance">
       <td><div class="site-name">${esc(st.name)}</div>
-        <div class="site-meta">${esc(st.ref)}${st.last_audited?' · audited '+new Date(st.last_audited).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}):''}${st.lat==null?' · <b style="color:var(--bad)">no location set</b>':''}</div></td>
+        <div class="site-meta">${esc(st.ref)}${au.audited_at?' · audited '+new Date(au.audited_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}):''}${st.lat==null?' · <b style="color:var(--bad)">no location set</b>':''}</div></td>
       <td class="num"><span style="font-family:var(--mono);font-weight:800;font-size:16px;color:${on?'var(--grs)':'var(--faint)'}">${on}</span></td>
       <td class="num" style="font-family:var(--mono);font-size:13px">${subs||'·'}</td>
       <td>${comp==null?'<span class="pill" style="background:var(--paper);color:var(--muted)">Not audited</span>'
         :`<div class="miniline" style="width:80px;display:inline-block;vertical-align:middle;margin-right:8px"><span style="width:${comp}%;background:${tone==='ok'?'var(--ok)':tone==='warn'?'var(--warn)':'var(--bad)'}"></span></div><span style="font-family:var(--mono);font-size:12px;font-weight:700">${comp}%</span>`}</td>
-      <td class="num" style="font-family:var(--mono)">${st.open_findings}</td>
+      <td class="num" style="font-family:var(--mono)">${au.open||0}</td>
     </tr>`;
   }).join('');
   return `
@@ -74,55 +76,83 @@ async function vOverview(){
       <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">as of ${new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span>
     </div>
     <div class="card"><table>
-      <thead><tr><th>Site</th><th class="num" style="color:var(--grs)">● On site now</th><th class="num">Subbie firms</th><th>Compliance</th><th class="num">Open findings</th></tr></thead>
+      <thead><tr><th>Site</th><th class="num" style="color:var(--grs)">● On site now</th><th class="num">Subbie firms</th><th>Audit score</th><th class="num">Open actions</th></tr></thead>
       <tbody>${board}</tbody></table>
       <p class="cap" style="margin:12px 0 0">Live from geofenced sign-ins — tap a site to open its register, links and weekly log.</p></div></div>
   <div class="sec"><div class="grid g4">
-    <div class="stat accent"><div class="k">Compliance</div><div class="v">${h.compliance}<span class="u">%</span></div>
+    <div class="stat accent"><div class="k">Audit score</div><div class="v">${h.sitesAudited?h.compliance:'—'}<span class="u">${h.sitesAudited?'%':''}</span></div>
       <div class="miniline"><span style="width:${h.compliance}%;background:var(--grs)"></span></div>
-      <div class="foot">Average across audited sites</div></div>
+      <div class="foot">${h.sitesAudited?'Average of the latest audit on each site':'No audits published yet'}</div></div>
     <div class="stat"><div class="k">Sites audited</div><div class="v">${h.sitesAudited}<span class="u">/${h.sitesTotal}</span></div>
       <div class="foot">${h.sitesAudited===h.sitesTotal?'Full coverage':(h.sitesTotal-h.sitesAudited)+' outstanding'}</div></div>
-    <div class="stat"><div class="k">Open findings</div><div class="v">${h.openFindings}</div>
+    <div class="stat"><div class="k">Open actions</div><div class="v">${h.openFindings}</div>
       <div class="miniline" style="display:flex;background:transparent;gap:2px">
         <span style="width:${w(sev.critical)};background:var(--bad)"></span>
         <span style="width:${w(sev.major)};background:var(--warn)"></span>
         <span style="width:${w(sev.minor)};background:var(--ok)"></span></div>
-      <div class="foot">${sev.critical} critical · ${sev.major} major · ${sev.minor} minor</div></div>
-    <div class="stat"><div class="k">Overdue actions</div>
-      <div class="v" style="color:${h.overdueFindings?'var(--grs)':'var(--ink)'}">${h.overdueFindings}</div>
-      <div class="foot">${h.overdueFindings?'Require escalation':'Nothing overdue'}</div></div>
+      <div class="foot">${sev.critical} high · ${sev.major} medium · ${sev.minor} low</div></div>
+    <div class="stat"><div class="k">Latest audit</div>
+      <div class="v" style="font-size:26px">${h.latest?h.latest.on:'—'}</div>
+      <div class="foot">${h.latest?esc(h.latest.site):'Published audits show here'}</div></div>
   </div></div>`;
 }
 
+// Audits are carried out by Safety Simplified and published here: scores, open actions and the full report.
+const ratingCls = r => r==='high'?'c':r==='medium'?'major':'minor';
+const ratingLab = r => r==='high'?'High':r==='medium'?'Medium':r==='low'?'Low':'Action';
+const fmtDay = d => d ? new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+const scoreTone = v => v==null?'var(--faint)':v>=95?'var(--ok)':v>=90?'var(--warn)':'var(--bad)';
+function auditStart(){
+  if(STATE.user && STATE.user.role==='viewer') return '';
+  return `<div class="sec"><div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+    <div><div style="font-weight:700;font-size:15px">Carry out a site audit</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:3px;max-width:560px">Works on a phone on site: section by section, with photos and actions. Add your sites, start a visit, and send it to Safety Simplified when it is finished. Once reviewed and published it shows below.</div></div>
+    <a class="btn-primary" style="text-decoration:none;display:inline-block" href="/api/audits/enter" target="_blank" rel="noopener">Start or continue an audit</a></div></div>`;
+}
 async function vAudits(){
-  const [findings, sites] = await Promise.all([
-    api('/findings?status=open'),
-    api('/sites')
-  ]);
-  STATE.findings = findings; STATE.sites = sites;
-
-  const findingHtml = findings.length ? findings.map(f=>`
-    <div class="finding" data-id="${f.id}">
-      <div class="sev-tag ${sevCls(f.severity)}">${sevLab(f.severity)}</div>
+  const d = await api('/audits/published');
+  if(!d.ok) return auditStart()+`<div class="sec"><div class="card"><div class="loading">Audits could not be loaded just now. Try again in a minute.</div></div></div>`;
+  if(!d.sites.length) return auditStart()+`<div class="sec"><div class="card"><div class="loading">No audits have been published yet. Once an audit has been reviewed and published by Safety Simplified, the report and any actions appear here.</div></div></div>`;
+  const order = {high:0,medium:1,low:2};
+  const actions = [...d.actions].sort((a,b)=>(order[a.rating]??3)-(order[b.rating]??3) || String(a.raised_at).localeCompare(String(b.raised_at)));
+  const scores = d.sites.map(s=>s.latest.score).filter(v=>v!=null);
+  const avg = scores.length ? Math.round(scores.reduce((a,v)=>a+v,0)/scores.length) : null;
+  const actionHtml = actions.length ? actions.map(x=>`
+    <div class="finding">
+      <div class="sev-tag ${ratingCls(x.rating)}">${ratingLab(x.rating)}</div>
       <div style="flex:1">
-        <div class="title">${esc(f.title)}</div>
-        <div class="meta"><span>${f.site_ref}</span>${f.owner?`<span>Owner: ${esc(f.owner)}</span>`:''}
-        <span class="due ${f.overdue?'over':''}">Due ${fmtDate(f.due_date)}${f.overdue?' · overdue':''}</span></div>
+        <div class="title">${esc(x.issue)}</div>
+        <div class="meta"><span>${esc(x.site)}</span><span>${esc(x.section_title)}</span>
+        <span class="due">Raised ${fmtDay(x.raised_at)} · visit ${x.visit_no}</span></div>
       </div>
-      <div class="act"><button class="btn-sm" onclick="closeFinding(${f.id})">Mark closed</button></div>
-    </div>`).join('') : `<div class="loading">No open findings. Nice and clean.</div>`;
-
-  return `
+    </div>`).join('') : `<div class="loading">No open actions. Everything raised has been closed out.</div>`;
+  const siteRows = d.sites.map(s=>{
+    const v = s.latest.score, older = s.history.slice(1);
+    return `<tr>
+      <td><div class="site-name">${esc(s.site)}</div><div class="site-meta">${s.address?esc(s.address):''}</div></td>
+      <td class="num" style="color:var(--muted);font-size:12.5px;white-space:nowrap">${fmtDay(s.latest.visited_at)}<div class="site-meta">Visit ${s.latest.visit_no}</div></td>
+      <td><div style="display:flex;align-items:center;gap:9px"><div class="bar"><span style="width:${v||0}%;background:${scoreTone(v)}"></span></div><span style="font-family:var(--mono);font-size:12px;font-weight:700">${v==null?'—':v+'%'}</span></div></td>
+      <td class="num" style="font-family:var(--mono);font-weight:700;color:${s.open_actions?'var(--ink)':'var(--faint)'}">${s.open_actions}</td>
+      <td class="num" style="white-space:nowrap"><a class="btn-sm" style="text-decoration:none;display:inline-block" href="/audit-report.html?id=${s.latest.id}" target="_blank" rel="noopener">Open report</a>
+        ${older.length?`<div class="site-meta" style="margin-top:6px">Earlier: ${older.slice(0,6).map(h=>`<a href="/audit-report.html?id=${h.id}" target="_blank" rel="noopener" style="color:var(--muted)">visit ${h.visit_no}${h.score!=null?' ('+h.score+'%)':''}</a>`).join(' · ')}</div>`:''}</td></tr>`;
+  }).join('');
+  return auditStart()+`
+  <div class="sec"><div class="grid g4">
+    <div class="stat accent"><div class="k">Audit score</div><div class="v">${avg==null?'—':avg}<span class="u">${avg==null?'':'%'}</span></div>
+      <div class="foot">Average of the latest audit on each site</div></div>
+    <div class="stat"><div class="k">Sites audited</div><div class="v">${d.sites.length}</div><div class="foot">With a published audit</div></div>
+    <div class="stat"><div class="k">Open actions</div><div class="v">${actions.length}</div>
+      <div class="foot">${actions.filter(x=>x.rating==='high').length} high · ${actions.filter(x=>x.rating==='medium').length} medium · ${actions.filter(x=>x.rating==='low').length} low</div></div>
+    <div class="stat"><div class="k">Audits published</div><div class="v">${d.sites.reduce((a,s)=>a+s.history.length,0)}</div><div class="foot">Across all sites</div></div>
+  </div></div>
   <div class="sec">
-    <div class="sec-head"><h2>Open findings · most urgent first</h2><span class="rule"></span>
-      <button class="btn-primary" onclick="newFindingModal()">+ Add finding</button></div>
-    <div class="card" id="findingCard">${findingHtml}</div>
+    <div class="sec-head"><h2>Open actions · highest risk first</h2><span class="rule"></span></div>
+    <div class="card"><p class="cap">Raised on audit. Each one is checked and closed out at the next visit to that site.</p>${actionHtml}</div>
   </div>
-  <div class="sec"><div class="sec-head"><h2>Compliance by site</h2><span class="rule"></span></div>
+  <div class="sec"><div class="sec-head"><h2>Audits by site</h2><span class="rule"></span></div>
     <div class="card"><table>
-      <thead><tr><th>Site</th><th class="num">Audited</th><th>Compliance</th><th class="num">Open</th><th class="num">Status</th></tr></thead>
-      <tbody>${siteTableRows((STATE.summary||await api('/audits/summary')).sites)}</tbody></table></div></div>`;
+      <thead><tr><th>Site</th><th class="num">Last audit</th><th>Score</th><th class="num">Open actions</th><th class="num">Report</th></tr></thead>
+      <tbody>${siteRows}</tbody></table></div></div>`;
 }
 
 function preview(name, desc){
@@ -511,7 +541,7 @@ async function saveSiteInduction(){
 
 const VIEWS = {
   overview:{t:"Dashboard", c:"Safety overview · all active sites", r:vOverview},
-  audits:{t:"Audits", c:"Findings, actions and compliance scores", r:vAudits},
+  audits:{t:"Audits", c:"Site audits · scores, actions and reports", r:vAudits},
   operatives:{t:"People", c:"The workforce record · inductions & cards", r:vOperatives},
   attendance:{t:"Site attendance", c:"Who's on site · sign in & out", r:vAttendance},
   training:{t:"Training", c:"Competency matrix and certificate currency",
@@ -633,65 +663,11 @@ async function show(view){
   catch(e){ if(e.message!=='auth') el('view').innerHTML = `<div class="loading">Couldn't load: ${e.message}</div>`; }
 }
 
-// ============================================================
-//  ACTIONS
-// ============================================================
-function newFindingModal(){
-  const opts = STATE.sites.map(s=>`<option value="${s.id}">${s.ref} — ${esc(s.name)}</option>`).join('');
-  openModal(`
-    <h3>Add finding</h3>
-    <label>Site</label><select id="m_site">${opts}</select>
-    <label>Severity</label>
-    <select id="m_sev"><option value="critical">Critical</option><option value="major" selected>Major</option><option value="minor">Minor</option></select>
-    <label>Title</label><input id="m_title" placeholder="e.g. Edge protection missing to deep excavation">
-    <label>Owner (optional)</label><input id="m_owner" placeholder="Person responsible on site">
-    <label>Due date (optional)</label><input id="m_due" type="date">
-    <div class="modal-act"><button class="btn-ghost" onclick="closeModal()">Cancel</button>
-      <button class="btn-primary" onclick="saveFinding()">Save finding</button></div>`);
-}
-
-async function saveFinding(){
-  const body = {
-    site_id: Number(el('m_site').value),
-    severity: el('m_sev').value,
-    title: el('m_title').value.trim(),
-    owner: el('m_owner').value.trim() || null,
-    due_date: el('m_due').value || null
-  };
-  if(!body.title){ toast('Add a title first'); return; }
-  try{
-    await api('/findings', { method:'POST', body });
-    closeModal(); toast('Finding added');
-    await show('audits');
-    refreshCounts();
-  }catch(e){ toast(e.message); }
-}
-
-async function closeFinding(id){
-  const f = STATE.findings.find(x=>x.id===id);
-  openModal(`
-    <h3>Close finding</h3>
-    <p style="font-size:13px;color:var(--muted);margin:0 0 16px">${esc(f?.title||'')}</p>
-    <label>Closing note (optional)</label>
-    <textarea id="m_note" placeholder="What was done to resolve it?"></textarea>
-    <div class="modal-act"><button class="btn-ghost" onclick="closeModal()">Cancel</button>
-      <button class="btn-primary" onclick="confirmClose(${id})">Confirm closed</button></div>`);
-}
-
-async function confirmClose(id){
-  try{
-    await api(`/findings/${id}/close`, { method:'POST', body:{ note: el('m_note').value.trim() || null }});
-    closeModal(); toast('Finding closed');
-    await show('audits');
-    refreshCounts();
-  }catch(e){ toast(e.message); }
-}
-
 async function refreshCounts(){
   try{ const ops = await api('/operatives'); const c=document.getElementById('ct-operatives'); if(c) c.textContent=ops.length; }catch{}
   try{
-    const open = await api('/findings?status=open');
-    el('ct-audits').textContent = open.length;
+    const sum = await api('/audits/summary');
+    el('ct-audits').textContent = sum.headline.openFindings || '';
   }catch{}
   try{
     const s = await api('/attendance/summary');
