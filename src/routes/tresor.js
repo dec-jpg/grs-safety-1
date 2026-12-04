@@ -48,4 +48,9 @@ r.get('/summary', async (req, res) => {
   res.json({ company: 'GRS Contractors Ltd', short: 'GRS', portal: 'GRS Safety Platform', colour: '#1f3a5f', kind: 'principal', counts, talks, tickets, recent, sites, at: new Date().toISOString() });
 });
 
+// Every active site, by reference and name, so the audit tool has the same list of sites as this portal.
+r.get('/sites', async (req, res) => {
+  res.json({ sites: await val('SELECT ref, name FROM sites WHERE active ORDER BY ref', [], []) });
+});
+
 export default r;
