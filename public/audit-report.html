@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit report</title>
+<style>
+  :root{--grs:#EC4B32;--ink:#17150f;--muted:#6f685d;--faint:#9a9388;--line:#e7e2d9;--paper:#f4f1ea;--card:#fff;
+    --ok:#2f7d4f;--okbg:#e9f4ee;--low:#8a6d00;--lowbg:#fbf2dd;--med:#b25a00;--medbg:#fdebd8;--bad:#c0392b;--badbg:#fbeae7;
+    --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased;}
+  .bar{background:#23211b;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;z-index:2;}
+  .bar a{color:#cfc9bd;text-decoration:none;font-size:13px;font-weight:600}
+  .bar button{background:var(--grs);color:#fff;border:0;border-radius:9px;padding:9px 16px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  main{max-width:860px;margin:0 auto;padding:24px 20px 60px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:20px 22px;margin-bottom:16px;}
+  h1{font-size:24px;letter-spacing:-.02em;margin:0 0 2px} h2{font-size:16px;margin:0 0 12px;letter-spacing:-.01em} h3{font-size:15px;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13.5px}
+  .meta{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 24px;margin-top:16px}
+  .meta .k,.k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .score{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+  .score .v{font-size:46px;font-weight:800;letter-spacing:-.03em;line-height:1}
+  .counts{display:flex;gap:18px;flex-wrap:wrap} .counts b{display:block;font-size:20px}
+  .pill{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;padding:3px 9px;border-radius:6px;white-space:nowrap}
+  .r-compliant{background:var(--okbg);color:var(--ok)} .r-low{background:var(--lowbg);color:var(--low)} .r-medium{background:var(--medbg);color:var(--med)} .r-high{background:var(--badbg);color:var(--bad)} .r-na,.r-none{background:var(--paper);color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px} td,th{padding:8px 0;border-bottom:1px solid var(--line);text-align:left} tr:last-child td{border-bottom:0}
+  th{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)} .num{text-align:right}
+  .act{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)} .act:last-child{border-bottom:0} .act .t{font-weight:600;font-size:14px} .act .m{font-size:12px;color:var(--muted)}
+  .sec{padding:18px 0;border-bottom:1px solid var(--line)} .sec:last-child{border-bottom:0;padding-bottom:0} .sec:first-of-type{padding-top:0}
+  .sec .head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:8px}
+  .sec p{margin:0 0 8px;font-size:14px;white-space:pre-wrap}
+  .photos{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:10px}
+  .photos figure{margin:0} .photos img{width:100%;border-radius:9px;border:1px solid var(--line);display:block} .photos figcaption{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .note{font-size:12.5px;color:var(--muted);font-style:italic}
+  .loading{padding:60px 0;text-align:center;color:var(--muted)}
+  @media(max-width:600px){.meta{grid-template-columns:1fr}}
+  @media print{body{background:#fff}.bar{display:none}main{max-width:none;padding:0}.card{border:0;padding:0 0 14px;margin:0 0 14px;border-bottom:1px solid var(--line);border-radius:0}.sec,.act,figure{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="bar"><a href="/">‹ GRS Safety Dashboard</a><button onclick="window.print()">Print or save as PDF</button></div>
+<main id="root"><div class="loading">Loading the report…</div></main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const day = d => d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+const LABEL = { compliant: 'Compliant', low: 'Low', medium: 'Medium', high: 'High', na: 'Not applicable' };
+const pill = r => `<span class="pill r-${LABEL[r] ? r : 'none'}">${LABEL[r] || 'Not rated'}</span>`;
+(async () => {
+  const root = document.getElementById('root'), id = Number(new URLSearchParams(location.search).get('id')) || 0;
+  const r = await fetch('/api/audits/report/' + id);
+  if (r.status === 401) { location.href = '/login.html'; return; }
+  if (!r.ok) { root.innerHTML = `<div class="card">${esc((await r.json().catch(() => ({}))).error || 'This report could not be loaded just now.')}</div>`; return; }
+  const S = await r.json(), a = S.audit, T = S.template, secs = a.data.sections || {};
+  const title = k => (T.sections.find(s => s.id === k) || {}).title || k;
+  document.title = `${S.site.site} · Audit visit ${a.visit_no}`;
+  const meta = [['Client', S.site.client], ['Site', S.site.site], ['Address', S.site.address], ['Conducted on', day(a.visited_at)], ['Prepared by', a.auditor], ['Site manager', a.data.manager || S.site.manager], ['Reviewed and published by', a.published_by ? `${a.published_by}, ${day(a.published_at)}` : '']].filter(m => m[1]);
+  const counts = ['compliant', 'low', 'medium', 'high', 'na'].map(k => [k, T.sections.filter(s => (secs[s.id] || {}).rating === k).length]).filter(c => c[1]);
+  const prev = (S.previous || []).filter(p => p.score != null).slice(0, 4).reverse();
+  const closedHere = c => ((secs[c.section] || {}).carried || {})[c.id] === 'closed';
+  const order = { high: 0, medium: 1, low: 2 };
+  const openNow = [...S.actions.map(x => ({ ...x, visit: a.visit_no, rating: (secs[x.section] || {}).rating })), ...S.carried.filter(c => !closedHere(c)).map(c => ({ ...c, visit: c.visit_no }))].sort((p, q) => (order[p.rating] ?? 3) - (order[q.rating] ?? 3));
+  const closedNow = S.carried.filter(closedHere);
+  root.innerHTML = `
+    <div class="card"><div class="k">${esc(T.name || 'Site audit')} · Safety Simplified Ltd</div><h1>${esc(S.site.site)}</h1><div class="sub">Visit ${a.visit_no} · ${day(a.visited_at)}</div>
+      <div class="meta">${meta.map(m => `<div><div class="k">${m[0]}</div><div>${esc(m[1])}</div></div>`).join('')}</div></div>
+    <div class="card"><div class="score"><div><div class="k">Overall score</div><div class="v">${a.score == null ? '—' : a.score + '%'}</div></div>
+      <div class="counts">${counts.map(c => `<div><b>${c[1]}</b>${pill(c[0])}</div>`).join('')}</div></div>
+      ${prev.length ? `<p class="sub" style="margin:14px 0 0">Earlier visits: ${prev.map(p => `visit ${p.visit_no}, ${p.score}%`).join('; ')}</p>` : ''}
+      <p class="note" style="margin:10px 0 0">Each section is rated Compliant, Low, Medium or High. Low removes ${T.docks.low}% of the section's marks, Medium ${T.docks.medium}% and High ${Number(T.docks.high) >= 100 ? 'all of them' : T.docks.high + '%'}. Higher risk sections count for more of the overall score.</p></div>
+    <div class="card"><h2>Actions</h2>${openNow.length ? openNow.map(x => `<div class="act"><div>${x.rating && x.rating !== 'compliant' ? pill(x.rating) : ''}</div><div><div class="t">${esc(x.issue)}</div><div class="m">${esc(title(x.section))}${x.visit !== a.visit_no ? ` · open since visit ${x.visit}` : ''}</div></div></div>`).join('') : '<p class="sub" style="margin:0">No actions were open for this site at this visit.</p>'}
+      ${closedNow.length ? `<h3 style="margin:18px 0 6px">Closed out on this visit</h3>${closedNow.map(c => { const n = ((secs[c.section] || {}).carriedNotes || {})[c.id]; return `<div class="act"><div><span class="pill r-compliant">Closed</span></div><div><div class="t">${esc(c.issue)}</div><div class="m">${esc(title(c.section))} · raised visit ${c.visit_no}${n ? ' · ' + esc(n) : ''}</div></div></div>`; }).join('')}` : ''}</div>
+    <div class="card"><h2>Summary by section</h2><table><thead><tr><th>Section</th><th class="num">Weight</th><th class="num">Rating</th></tr></thead><tbody>
+      ${T.sections.map((s, i) => `<tr><td>${i + 1}. ${esc(s.title)}</td><td class="num">×${Number(s.weight)}</td><td class="num">${pill((secs[s.id] || {}).rating)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="card"><h2>Findings by section</h2>${T.sections.map((s, i) => {
+      const d = secs[s.id] || {}, acts = S.actions.filter(x => x.section === s.id), ph = S.photos.filter(p => p.section === s.id);
+      const skips = (s.photos || []).filter(p => (d.skips || {})[p.id] && !ph.some(x => x.slot === p.id));
+      return `<div class="sec"><div class="head"><h3>${i + 1}. ${esc(s.title)}</h3>${pill(d.rating)}</div>
+        ${d.rating === 'na' ? `<p>Not applicable: ${esc(d.naReason || '')}</p>` : `
+          <p>${esc(d.note || (d.rating === 'compliant' ? 'Arrangements were found to be compliant at the time of the visit.' : ''))}</p>
+          ${acts.length ? `<div class="k" style="margin-top:10px">Action needed</div><ul style="margin:4px 0 0;padding-left:18px;font-size:14px">${acts.map(x => `<li>${esc(x.issue)}</li>`).join('')}</ul>` : ''}
+          ${skips.map(p => `<p class="note" style="margin-top:8px">${esc(p.label)}: not on this site. ${esc(d.skips[p.id])}</p>`).join('')}
+          ${ph.length ? `<div class="photos">${ph.map(p => `<figure><a href="/api/audits/photo/${p.id}" target="_blank" rel="noopener"><img loading="lazy" src="/api/audits/photo/${p.id}" alt=""></a><figcaption>${esc(p.slot ? ((s.photos || []).find(q => q.id === p.slot) || {}).label || '' : 'Additional photo')}</figcaption></figure>`).join('')}</div>` : ''}`}
+      </div>`; }).join('')}</div>`;
+})().catch(() => { document.getElementById('root').innerHTML = '<div class="card">This report could not be loaded just now.</div>'; });
+</script>
+</body>
+</html>
