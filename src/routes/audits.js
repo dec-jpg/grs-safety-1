@@ -1,10 +1,7 @@
-// Audits run on Safety Simplified's audit tool in Tresor, so there is one tool for everyone.
-// - Doing an audit: /enter takes a GRS admin or manager into the tool, limited to GRS sites, with a pass signed
-//   with TRESOR_KEY (one minute, one use). No Tresor login is involved. Safety Simplified review and publish.
-// - Seeing the results: this portal shows what has been published for GRS sites (scores, open actions, reports).
+// Site audits are carried out by Safety Simplified. This portal shows the ones they have approved for GRS sites:
+// scores, open actions and the full reports, read from Tresor. Nobody starts an audit from here.
 // Needs TRESOR_KEY (already set for the Tresor feed). TRESOR_URL is optional.
 import { Router } from 'express';
-import crypto from 'crypto';
 import { wrap } from '../util.js';
 import { query } from '../db/pool.js';
 import { requireAuth } from '../auth.js';
@@ -57,19 +54,6 @@ function match(portalSites, auditSites) {
   }
   return out;
 }
-
-// Into the audit tool. Viewers look at results only.
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-router.get('/enter', (req, res) => {
-  const key = process.env.TRESOR_KEY || '';
-  const say = (code, text) => res.status(code).type('html').send(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Audits</title><body style="font-family:system-ui,sans-serif;background:#f4f1ea;color:#17150f;display:grid;place-items:center;min-height:100vh;margin:0"><p style="max-width:420px;padding:1.5rem">${text}</p>`);
-  if (req.user.role === 'viewer') return say(403, 'Your login is view-only, so it cannot carry out audits. Ask a GRS admin to change your role.');
-  if (!key) return say(503, 'Audits are not connected yet.');
-  const body = Buffer.from(JSON.stringify({ email: req.user.email, name: req.user.name, client: CLIENT, aud: new URL(TRESOR).host, exp: Date.now() + 60_000, id: crypto.randomBytes(12).toString('hex') })).toString('base64url');
-  const pass = body + '.' + crypto.createHmac('sha256', key).update('portal-pass.' + body).digest('base64url');
-  res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Opening audits</title></head>
-<body style="font-family:system-ui,sans-serif;background:#f4f1ea;color:#6f685d;display:grid;place-items:center;min-height:100vh;margin:0"><form id="f" method="post" action="${esc(TRESOR)}/api/portal/enter"><input type="hidden" name="pass" value="${esc(pass)}"><p>Opening the audit tool…</p><noscript><button>Continue</button></noscript></form><script>document.getElementById('f').submit()</script></body></html>`);
-});
 
 router.get('/published', wrap(async (req, res) => res.json(await published())));
 
