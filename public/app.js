@@ -102,17 +102,10 @@ const ratingCls = r => r==='high'?'c':r==='medium'?'major':'minor';
 const ratingLab = r => r==='high'?'High':r==='medium'?'Medium':r==='low'?'Low':'Action';
 const fmtDay = d => d ? new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—';
 const scoreTone = v => v==null?'var(--faint)':v>=95?'var(--ok)':v>=90?'var(--warn)':'var(--bad)';
-function auditStart(){
-  if(STATE.user && STATE.user.role==='viewer') return '';
-  return `<div class="sec"><div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
-    <div><div style="font-weight:700;font-size:15px">Carry out a site audit</div>
-      <div style="font-size:12.5px;color:var(--muted);margin-top:3px;max-width:560px">Works on a phone on site: section by section, with photos and actions. Add your sites, start a visit, and send it to Safety Simplified when it is finished. Once reviewed and published it shows below.</div></div>
-    <a class="btn-primary" style="text-decoration:none;display:inline-block" href="/api/audits/enter" target="_blank" rel="noopener">Start or continue an audit</a></div></div>`;
-}
 async function vAudits(){
   const d = await api('/audits/published');
-  if(!d.ok) return auditStart()+`<div class="sec"><div class="card"><div class="loading">Audits could not be loaded just now. Try again in a minute.</div></div></div>`;
-  if(!d.sites.length) return auditStart()+`<div class="sec"><div class="card"><div class="loading">No audits have been published yet. Once an audit has been reviewed and published by Safety Simplified, the report and any actions appear here.</div></div></div>`;
+  if(!d.ok) return `<div class="sec"><div class="card"><div class="loading">Audits could not be loaded just now. Try again in a minute.</div></div></div>`;
+  if(!d.sites.length) return `<div class="sec"><div class="card"><div class="loading">No audits have been published yet. Once an audit has been reviewed and published by Safety Simplified, the report and any actions appear here.</div></div></div>`;
   const order = {high:0,medium:1,low:2};
   const actions = [...d.actions].sort((a,b)=>(order[a.rating]??3)-(order[b.rating]??3) || String(a.raised_at).localeCompare(String(b.raised_at)));
   const scores = d.sites.map(s=>s.latest.score).filter(v=>v!=null);
@@ -136,7 +129,7 @@ async function vAudits(){
       <td class="num" style="white-space:nowrap"><a class="btn-sm" style="text-decoration:none;display:inline-block" href="/audit-report.html?id=${s.latest.id}" target="_blank" rel="noopener">Open report</a>
         ${older.length?`<div class="site-meta" style="margin-top:6px">Earlier: ${older.slice(0,6).map(h=>`<a href="/audit-report.html?id=${h.id}" target="_blank" rel="noopener" style="color:var(--muted)">visit ${h.visit_no}${h.score!=null?' ('+h.score+'%)':''}</a>`).join(' · ')}</div>`:''}</td></tr>`;
   }).join('');
-  return auditStart()+`
+  return `
   <div class="sec"><div class="grid g4">
     <div class="stat accent"><div class="k">Audit score</div><div class="v">${avg==null?'—':avg}<span class="u">${avg==null?'':'%'}</span></div>
       <div class="foot">Average of the latest audit on each site</div></div>
