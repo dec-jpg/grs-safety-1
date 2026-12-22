@@ -65,6 +65,7 @@
   .ctrls select{font-family:inherit;font-size:13px;border:1px solid var(--line);
     background:#fff;border-radius:8px;padding:8px 11px;color:var(--ink);font-weight:600;}
   .view{padding:28px 34px 70px;max-width:1160px;}
+  #a2hs{padding:20px 34px 0;max-width:1160px;} #a2hs:empty{display:none;}
 
   .burger{display:none;background:none;border:none;cursor:pointer;padding:6px;}
   .burger svg{width:24px;height:24px;stroke:var(--ink);fill:none;stroke-width:2;}
@@ -76,7 +77,7 @@
     .rail.open{transform:translateX(0);}
     .burger{display:block;}
     .scrim.show{display:block;}
-    .view,.topbar{padding-left:20px;padding-right:20px;}
+    .view,.topbar,#a2hs{padding-left:20px;padding-right:20px;}
   }
 
   .sec{margin-bottom:30px;}
@@ -327,6 +328,7 @@
         <span class="out" id="logout">Sign out</span>
       </div>
     </div>
+    <div id="a2hs"></div>
     <div class="view" id="view"><div class="loading"><span class="spin"></span></div></div>
   </main>
 </div>
