@@ -35,6 +35,11 @@
   .err{background:#fbeae7;color:#c0392b;font-size:13px;padding:10px 12px;border-radius:8px;
     margin-bottom:16px;display:none;}
   .err.show{display:block;}
+  .ok{background:#e9f4ee;color:#2f7d4f;font-size:13px;padding:10px 12px;border-radius:8px;
+    margin-bottom:16px;display:none;}
+  .ok.show{display:block;}
+  .forgot{display:block;text-align:center;margin-top:14px;font-size:13px;font-weight:600;
+    color:var(--grs);text-decoration:none;cursor:pointer;}
   .foot{text-align:center;font-size:11px;color:var(--muted);margin-top:22px;}
 </style>
 </head>
@@ -44,11 +49,13 @@
     <h1>Safety Dashboard</h1>
     <p class="sub">GRS Contractors Ltd · sign in to continue</p>
     <div class="err" id="err"></div>
+    <div class="ok" id="ok"></div>
     <label for="email">Email</label>
     <input type="email" id="email" autocomplete="username" autofocus>
     <label for="password">Password</label>
     <input type="password" id="password" autocomplete="current-password">
     <button id="btn">Sign in</button>
+    <a class="forgot" id="forgot" href="#">Forgot password?</a>
     <div class="foot">Oversight by Safety Simplified Ltd</div>
   </div>
 <script src="/logo.js"></script>
@@ -76,6 +83,29 @@
     finally{ btn.disabled = false; btn.textContent = 'Sign in'; }
   }
   function show(m){ err.textContent = m; err.classList.add('show'); }
+
+  // Forgot password: uses the email already typed in the box above
+  const okBox = document.getElementById('ok');
+  let forgotBusy = false;
+  document.getElementById('forgot').addEventListener('click', async e => {
+    e.preventDefault();
+    if(forgotBusy) return;
+    err.classList.remove('show'); okBox.classList.remove('show');
+    const email = document.getElementById('email').value.trim();
+    if(!email){ show('Type your email in the box above, then tap Forgot password.'); document.getElementById('email').focus(); return; }
+    forgotBusy = true;
+    try{
+      const r = await fetch('/api/auth/forgot', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ email })
+      });
+      const data = await r.json().catch(()=>({}));
+      if(!r.ok){ show(data.error || 'Could not send the reset link.'); return; }
+      okBox.textContent = 'If ' + email + ' has a login, a reset link is on its way. It works for 1 hour. Check your junk folder too.';
+      okBox.classList.add('show');
+    }catch(e2){ show('Network error. Try again.'); }
+    finally{ forgotBusy = false; }
+  });
 
   btn.addEventListener('click', doLogin);
   document.getElementById('password').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });

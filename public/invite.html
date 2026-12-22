@@ -64,6 +64,10 @@
   const err = document.getElementById('err'), sub = document.getElementById('sub'),
         form = document.getElementById('form'), btn = document.getElementById('btn');
   const token = new URLSearchParams(location.search).get('t') || '';
+  const RESET = new URLSearchParams(location.search).get('reset') === '1';   // came from Forgot password
+  const BTN = RESET ? 'Save new password and sign in' : 'Set password and sign in';
+  if(RESET){ document.querySelector('h1').textContent = 'Choose a new password'; sub.textContent = 'Checking your link…';
+    document.title = 'GRS Safety — New password'; btn.textContent = BTN; }
   function show(m){ err.textContent = m; err.classList.add('show'); }
 
   (async function(){
@@ -71,9 +75,13 @@
     try{
       const r = await fetch('/api/invite/' + encodeURIComponent(token));
       const d = await r.json();
-      if(!r.ok){ sub.textContent = 'This invite cannot be used.'; show(d.error || 'Invalid invite.');
+      if(!r.ok){
+        if(RESET){ sub.textContent = 'This reset link cannot be used.'; show('It has run out or has already been used. Go back and tap Forgot password again.');
+          document.getElementById('foot').innerHTML = '<a href="/login.html">Back to sign in</a>'; return; }
+        sub.textContent = 'This invite cannot be used.'; show(d.error || 'Invalid invite.');
         document.getElementById('foot').innerHTML = 'Already set up? <a href="/login.html">Sign in</a>'; return; }
-      sub.textContent = 'Hi ' + d.name + '. This is your GRS Safety portal login.';
+      sub.textContent = RESET ? 'Hi ' + d.name + '. Choose a new password for your GRS Safety login.'
+                              : 'Hi ' + d.name + '. This is your GRS Safety portal login.';
       document.getElementById('email').value = d.email;
       form.style.display = 'block';
     }catch(e){ sub.textContent = 'Could not reach the server.'; show('Check your connection and reload.'); }
@@ -92,7 +100,7 @@
       if(!r.ok){ show(d.error || 'Could not set password.'); return; }
       location.href = '/';
     }catch(e){ show('Network error. Try again.'); }
-    finally{ btn.disabled = false; btn.textContent = 'Set password and sign in'; }
+    finally{ btn.disabled = false; btn.textContent = BTN; }
   }
   btn.addEventListener('click', go);
   document.getElementById('password2').addEventListener('keydown', e => { if(e.key==='Enter') go(); });
