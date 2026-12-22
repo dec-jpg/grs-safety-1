@@ -4,6 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Site Sign-in</title>
+<script>
+  // Installable sign-in app: the manifest carries this site's own link, so the
+  // home screen icon opens straight on the right site (or the site tablet).
+  (function(){
+    var p = new URLSearchParams(location.search), q = '';
+    if (p.get('k')) q = '?k=' + encodeURIComponent(p.get('k'));
+    else if (p.get('t')) q = '?t=' + encodeURIComponent(p.get('t'));
+    var l = document.createElement('link');
+    l.rel = 'manifest'; l.href = '/api/public/manifest.webmanifest' + q;
+    document.head.appendChild(l);
+  })();
+</script>
+<meta name="theme-color" content="#f4f1ea">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GRS Sign-in">
+<link rel="apple-touch-icon" href="/icons/signin-apple-180.png">
+<script src="/pwa.js" defer></script>
 <style>
   :root{
     --grs:#EC4B32; --grs-dark:#C53A23; --ink:#17150f; --muted:#6f685d;

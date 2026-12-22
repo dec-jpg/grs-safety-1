@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "GRS Safety Dashboard",
+  "short_name": "GRS Safety",
+  "description": "GRS Contractors Ltd safety portal",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#23211b",
+  "theme_color": "#23211b",
+  "lang": "en-GB",
+  "icons": [
+    { "src": "/icons/portal-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/portal-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/portal-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

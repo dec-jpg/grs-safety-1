@@ -15,6 +15,33 @@ import { sendMail, mailConfigured } from '../mailer.js';
 const router = Router();
 const GEOFENCE_M = 500;   // max distance from site to allow self sign-in
 
+// Home screen install (web app manifest) for the sign-in page. The start
+// address carries the site's own link token, so the installed icon opens on
+// the right site. No database access; sits above the rate limiter.
+router.get('/manifest.webmanifest', (req, res) => {
+  const ok = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v);
+  const { t, k } = req.query;
+  const q = ok(k) ? `?k=${k}` : ok(t) ? `?t=${t}` : '';
+  res.type('application/manifest+json').set('Cache-Control', 'no-cache').json({
+    id: '/signin.html',
+    name: ok(k) ? 'GRS Site Tablet Sign-in' : 'GRS Site Sign-in',
+    short_name: 'GRS Sign-in',
+    description: 'Sign in and out of a GRS Contractors site',
+    start_url: '/signin.html' + q,
+    scope: '/signin.html',
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: '#f4f1ea',
+    theme_color: '#f4f1ea',
+    lang: 'en-GB',
+    icons: [
+      { src: '/icons/signin-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/signin-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/signin-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+    ]
+  });
+});
+
 const limiter = rateLimit({ windowMs: 60_000, max: 30, standardHeaders: true, legacyHeaders: false });
 router.use(limiter);
 
